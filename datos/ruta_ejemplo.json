@@ -1,0 +1,11 @@
+{
+  "titulo": "Ruta de prueba",
+  "reglas": { "volumen_maestro": 0.6, "max_capas": 3 },
+  "zonas": [
+    { "id": "umbral",  "nombre": "Umbral",  "coords": [-99.13320, 19.43260], "radio_m": 40, "memoria": 0.2, "actividad": 0.3, "apertura": 0.3 },
+    { "id": "plaza",   "nombre": "Plaza",   "coords": [-99.13270, 19.43290], "radio_m": 40, "memoria": 0.5, "actividad": 0.8, "apertura": 0.9 },
+    { "id": "eco",     "nombre": "Eco",     "coords": [-99.13215, 19.43310], "radio_m": 40, "memoria": 0.9, "actividad": 0.2, "apertura": 0.5 },
+    { "id": "pausa",   "nombre": "Pausa",   "coords": [-99.13160, 19.43290], "radio_m": 35, "memoria": 0.0, "actividad": 0.0, "apertura": 0.0, "silencio": true },
+    { "id": "salida",  "nombre": "Salida",  "coords": [-99.13110, 19.43255], "radio_m": 40, "memoria": 0.6, "actividad": 0.5, "apertura": 0.7 }
+  ]
+}
