@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paisaje sonoro situado</title>
+<meta name="description" content="Prototipo de recorrido sonoro: el audio cambia según tu posición en el mapa o tu GPS.">
+<style>
+:root{--bg:#e8ecec;--fg:#1b2a2e;--mut:#56686c;--zona:47,111,143;--yo:#1b2a2e;--btn:#1b2a2e;--btnfg:#e8ecec}
+@media (prefers-color-scheme:dark){:root{--bg:#0f181a;--fg:#e6eeef;--mut:#8fa3a7;--zona:111,183,214;--yo:#e6eeef;--btn:#e6eeef;--btnfg:#0f181a}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{flex:1;min-height:0;position:relative}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+footer{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:10px}
+#estado{margin:0;color:var(--mut);font-size:14px;min-height:2.8em}
+.fila{display:flex;gap:10px}
+button{flex:1;padding:12px;border:0;border-radius:8px;background:var(--btn);color:var(--btnfg);font:inherit;font-weight:600}
+button.sec{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--fg)}
+button:focus-visible{outline:3px solid var(--mut);outline-offset:2px}
+</style>
+</head>
+<body>
+<main><canvas id="mapa" aria-label="Mapa de la ruta. Toca o arrastra para moverte."></canvas></main>
+<footer>
+  <p id="estado" aria-live="polite">Cargando ruta…</p>
+  <div class="fila">
+    <button id="btnAudio">Activar audio</button>
+    <button id="btnGPS" class="sec">Usar GPS</button>
+  </div>
+</footer>
+<script>
+const R = 6371000, RAD = Math.PI / 180, NIVEL = 0.25;
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+let zonas = [], reglas = null, centro = null, pos = null, precision = null;
+let ctx = null, master = null, voces = [], watchId = null;
+
+// Distancia aproximada en metros (válida en recorridos de pocos cientos de metros).
+function rel(a, b) {
+  const dx = (b.lon - a.lon) * RAD * Math.cos((a.lat + b.lat) / 2 * RAD) * R;
+  const dy = (b.lat - a.lat) * RAD * R;
+  return { d: Math.hypot(dx, dy), dx, dy };
+}
+
+fetch('ruta.geojson')
+  .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(g => {
+    reglas = g.reglas;
+    zonas = g.features.map(f => ({ ...f.properties, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+    centro = {
+      lon: zonas.reduce((s, z) => s + z.lon, 0) / zonas.length,
+      lat: zonas.reduce((s, z) => s + z.lat, 0) / zonas.length
+    };
+    pos = { lon: zonas[0].lon, lat: zonas[0].lat };
+    ajustar();
+    actualizar();
+  })
+  .catch(e => { $('estado').textContent = 'No se pudo cargar ruta.geojson (' + e.message + '). Abre la página desde un servidor local; ver README.'; });
+
+// ---------- Mapa ----------
+const cv = $('mapa'), c2 = cv.getContext('2d');
+let W = 0, H = 0, escala = 1;
+function ajustar() {
+  const dpr = window.devicePixelRatio || 1;
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (zonas.length) {
+    const ext = Math.max(...zonas.map(z => { const r = rel(centro, z); return Math.max(Math.abs(r.dx), Math.abs(r.dy)) + z.radio_m; }));
+    escala = Math.min(W, H) / (2 * ext * 1.15);
+  }
+  dibujar();
+}
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const aPantalla = p => { const r = rel(centro, p); return [W / 2 + r.dx * escala, H / 2 - r.dy * escala]; };
+
+function dibujar(info) {
+  c2.clearRect(0, 0, W, H);
+  if (!zonas.length) return;
+  const rgb = css('--zona');
+  zonas.forEach((z, i) => {
+    const [x, y] = aPantalla(z), r = z.radio_m * escala;
+    const act = info ? info[i].g : 0;
+    c2.beginPath(); c2.arc(x, y, r, 0, 2 * Math.PI);
+    c2.fillStyle = `rgba(${rgb},${z.silencio ? 0.04 : 0.08 + 0.4 * act})`; c2.fill();
+    c2.setLineDash(z.silencio ? [5, 5] : []);
+    c2.strokeStyle = `rgba(${rgb},0.8)`; c2.lineWidth = 1.5; c2.stroke();
+    c2.fillStyle = css('--fg'); c2.font = '13px system-ui,sans-serif'; c2.textAlign = 'center';
+    c2.fillText(z.nombre + (z.silencio ? ' (silencio)' : ''), x, y + 4);
+  });
+  c2.setLineDash([]);
+  if (pos) {
+    const [x, y] = aPantalla(pos);
+    c2.beginPath(); c2.arc(x, y, 14, 0, 2 * Math.PI); c2.fillStyle = css('--yo'); c2.globalAlpha = 0.18; c2.fill(); c2.globalAlpha = 1;
+    c2.beginPath(); c2.arc(x, y, 6, 0, 2 * Math.PI); c2.fillStyle = css('--yo'); c2.fill();
+  }
+}
+
+// Tocar o arrastrar mueve al oyente (modo simulado, sin GPS).
+function mover(ev) {
+  if (watchId !== null || !centro) return;
+  const b = cv.getBoundingClientRect();
+  const dx = (ev.clientX - b.left - W / 2) / escala, dy = (H / 2 - (ev.clientY - b.top)) / escala;
+  pos = { lon: centro.lon + dx / (R * RAD * Math.cos(centro.lat * RAD)), lat: centro.lat + dy / (R * RAD) };
+  actualizar();
+}
+let arrastra = false;
+cv.addEventListener('pointerdown', e => { arrastra = true; cv.setPointerCapture(e.pointerId); mover(e); });
+cv.addEventListener('pointermove', e => { if (arrastra) mover(e); });
+cv.addEventListener('pointerup', () => { arrastra = false; });
+window.addEventListener('resize', ajustar);
+
+// ---------- Audio (síntesis con Web Audio: no usa archivos ni grabaciones) ----------
+function crearVoz(z) {
+  const a = z.audio;
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator();
+  const filtro = ctx.createBiquadFilter(), pulso = ctx.createGain(), lfoG = ctx.createGain();
+  const vg = ctx.createGain(), pan = ctx.createStereoPanner(), eco = ctx.createDelay(1), fb = ctx.createGain();
+  o1.type = 'triangle'; o2.type = 'sine';
+  o1.frequency.value = a.base_hz; o2.frequency.value = a.base_hz * 1.005;
+  filtro.type = 'lowpass'; filtro.frequency.value = a.brillo_hz;
+  pulso.gain.value = 1 - a.pulso_prof / 2;
+  lfo.frequency.value = a.pulso_hz; lfoG.gain.value = a.pulso_prof / 2;
+  eco.delayTime.value = 0.38; fb.gain.value = a.eco_fb; vg.gain.value = 0;
+  o1.connect(filtro); o2.connect(filtro); filtro.connect(pulso); pulso.connect(vg); vg.connect(pan); pan.connect(master);
+  lfo.connect(lfoG); lfoG.connect(pulso.gain);
+  pan.connect(eco); eco.connect(fb); fb.connect(eco); eco.connect(master);
+  o1.start(); o2.start(); lfo.start();
+  return { vg, pan };
+}
+
+$('btnAudio').onclick = async () => {
+  if (!zonas.length) return;
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = reglas.volumen_maestro;
+    const lim = ctx.createDynamicsCompressor();
+    master.connect(lim); lim.connect(ctx.destination);
+    voces = zonas.map(crearVoz);
+  }
+  if (ctx.state === 'running') { await ctx.suspend(); $('btnAudio').textContent = 'Activar audio'; }
+  else { await ctx.resume(); $('btnAudio').textContent = 'Silenciar'; }
+  actualizar();
+};
+
+// ---------- Reglas de composición ----------
+// 1) Cada capa suena con más fuerza cuanto más cerca está del centro de su zona.
+// 2) Solo suenan las 'max_capas' más fuertes a la vez.
+// 3) Dentro de una zona de silencio, todo se atenúa hasta callar en su centro.
+function actualizar() {
+  if (!pos || !zonas.length) return;
+  const info = zonas.map(z => {
+    const r = rel(pos, z);
+    const g = (!z.silencio && r.d < z.radio_m) ? Math.pow(1 - r.d / z.radio_m, 2) * z.audio.ganancia : 0;
+    return { ...r, g };
+  });
+  const top = info.map((x, i) => [x.g, i]).filter(t => t[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, reglas.max_capas).map(t => t[1]);
+  const duck = zonas.reduce((m, z, i) => z.silencio && info[i].d < z.radio_m ? Math.min(m, info[i].d / z.radio_m) : m, 1);
+  info.forEach((x, i) => { if (!top.includes(i)) x.g = 0; });
+  if (ctx) voces.forEach((v, i) => {
+    const t = ctx.currentTime;
+    v.vg.gain.setTargetAtTime(info[i].g * duck * NIVEL, t, 0.2);
+    v.pan.pan.setTargetAtTime(clamp(info[i].dx / zonas[i].radio_m, -1, 1), t, 0.2);
+  });
+  const sonando = top.map(i => zonas[i].nombre);
+  $('estado').textContent = (sonando.length ? 'Suena: ' + sonando.join(', ') : 'Ninguna capa en alcance') +
+    (duck < 1 ? ' · zona de silencio' : '') + (precision ? ` · precisión del GPS ±${Math.round(precision)} m` : '');
+  dibujar(info);
+}
+
+// ---------- GPS ----------
+$('btnGPS').onclick = () => {
+  const b = $('btnGPS');
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; precision = null; b.textContent = 'Usar GPS'; actualizar(); return; }
+  if (!navigator.geolocation) { $('estado').textContent = 'Este navegador no ofrece geolocalización.'; return; }
+  watchId = navigator.geolocation.watchPosition(
+    p => { pos = { lon: p.coords.longitude, lat: p.coords.latitude }; precision = p.coords.accuracy; actualizar(); },
+    e => { $('estado').textContent = 'No se pudo usar el GPS: ' + e.message + '. Requiere permiso y HTTPS (o localhost).'; },
+    { enableHighAccuracy: true, maximumAge: 1000 }
+  );
+  b.textContent = 'Volver al modo manual';
+};
+ajustar();
+new ResizeObserver(ajustar).observe(cv);
+</script>
+</body>
+</html>
