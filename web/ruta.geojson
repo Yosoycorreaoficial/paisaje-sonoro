@@ -1,0 +1,130 @@
+{
+  "type": "FeatureCollection",
+  "titulo": "Ruta de prueba",
+  "reglas": {
+    "volumen_maestro": 0.6,
+    "max_capas": 3
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -99.1332,
+          19.4326
+        ]
+      },
+      "properties": {
+        "id": "umbral",
+        "nombre": "Umbral",
+        "radio_m": 40.0,
+        "silencio": false,
+        "audio": {
+          "base_hz": 123.47,
+          "brillo_hz": 1260.0,
+          "pulso_hz": 1.48,
+          "pulso_prof": 0.18,
+          "eco_fb": 0.26,
+          "ganancia": 0.8
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -99.1327,
+          19.4329
+        ]
+      },
+      "properties": {
+        "id": "plaza",
+        "nombre": "Plaza",
+        "radio_m": 40.0,
+        "silencio": false,
+        "audio": {
+          "base_hz": 185.0,
+          "brillo_hz": 3180.0,
+          "pulso_hz": 3.28,
+          "pulso_prof": 0.48,
+          "eco_fb": 0.43,
+          "ganancia": 0.8
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -99.13215,
+          19.4331
+        ]
+      },
+      "properties": {
+        "id": "eco",
+        "nombre": "Eco",
+        "radio_m": 40.0,
+        "silencio": false,
+        "audio": {
+          "base_hz": 138.59,
+          "brillo_hz": 1900.0,
+          "pulso_hz": 1.12,
+          "pulso_prof": 0.12,
+          "eco_fb": 0.65,
+          "ganancia": 0.8
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -99.1316,
+          19.4329
+        ]
+      },
+      "properties": {
+        "id": "pausa",
+        "nombre": "Pausa",
+        "radio_m": 35.0,
+        "silencio": true,
+        "audio": {
+          "base_hz": 110.0,
+          "brillo_hz": 300.0,
+          "pulso_hz": 0.4,
+          "pulso_prof": 0.0,
+          "eco_fb": 0.15,
+          "ganancia": 0.0
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -99.1311,
+          19.43255
+        ]
+      },
+      "properties": {
+        "id": "salida",
+        "nombre": "Salida",
+        "radio_m": 40.0,
+        "silencio": false,
+        "audio": {
+          "base_hz": 164.81,
+          "brillo_hz": 2540.0,
+          "pulso_hz": 2.2,
+          "pulso_prof": 0.3,
+          "eco_fb": 0.48,
+          "ganancia": 0.8
+        }
+      }
+    }
+  ]
+}
