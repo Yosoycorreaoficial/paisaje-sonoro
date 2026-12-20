@@ -1,3 +1,4 @@
+
 """Motor de escenas sonoras situadas.
 
 Lee una ruta (zonas con atributos del lugar), valida los datos y exporta un
@@ -23,15 +24,22 @@ class Zona:
     lon: float
     lat: float
     radio_m: float
-    memoria: float      # 0-1: cuánta memoria guarda el lugar (profundidad del eco)
-    actividad: float    # 0-1: ritmo del lugar (velocidad y fuerza del pulso)
-    apertura: float     # 0-1: sensación de espacio abierto (nota y brillo)
+    memoria: float
+    actividad: float
+    apertura: float
     silencio: bool = False
 
 
 def _num(valor, nombre, donde, minimo, maximo):
-    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not minimo <= valor <= maximo:
-        raise ValueError(f"{donde}: '{nombre}' debe ser un número entre {minimo} y {maximo} (recibido: {valor!r})")
+    if (
+        isinstance(valor, bool)
+        or not isinstance(valor, (int, float))
+        or not minimo <= valor <= maximo
+    ):
+        raise ValueError(
+            f"{donde}: '{nombre}' debe ser un número entre "
+            f"{minimo} y {maximo} (recibido: {valor!r})"
+        )
     return float(valor)
 
 
@@ -39,10 +47,19 @@ def zona_desde_dict(d: dict) -> Zona:
     zid = d.get("id")
     if not isinstance(zid, str) or not zid:
         raise ValueError("Toda zona necesita un 'id' de texto")
+
     donde = f"Zona '{zid}'"
     coords = d.get("coords")
+
     if not (isinstance(coords, (list, tuple)) and len(coords) == 2):
         raise ValueError(f"{donde}: 'coords' debe ser [lon, lat]")
+
+    silencio = d.get("silencio", False)
+    if not isinstance(silencio, bool):
+        raise ValueError(
+            f"{donde}: 'silencio' debe ser true o false"
+        )
+
     return Zona(
         id=zid,
         nombre=str(d.get("nombre") or zid),
@@ -52,20 +69,41 @@ def zona_desde_dict(d: dict) -> Zona:
         memoria=_num(d.get("memoria"), "memoria", donde, 0, 1),
         actividad=_num(d.get("actividad"), "actividad", donde, 0, 1),
         apertura=_num(d.get("apertura"), "apertura", donde, 0, 1),
-        silencio=bool(d.get("silencio", False)),
+        silencio=silencio,
     )
 
 
 def validar_reglas(reglas: dict | None) -> dict:
     r = {**REGLAS_DEFECTO, **(reglas or {})}
-    _num(r["volumen_maestro"], "volumen_maestro", "Reglas", 0, 1)
-    r["max_capas"] = int(_num(r["max_capas"], "max_capas", "Reglas", 1, 8))
+
+    _num(
+        r["volumen_maestro"],
+        "volumen_maestro",
+        "Reglas",
+        0,
+        1,
+    )
+
+    max_capas = r["max_capas"]
+
+    if (
+        isinstance(max_capas, bool)
+        or not isinstance(max_capas, (int, float))
+        or not float(max_capas).is_integer()
+        or not 1 <= max_capas <= 8
+    ):
+        raise ValueError(
+            "Reglas: 'max_capas' debe ser un entero entre 1 y 8"
+        )
+
+    r["max_capas"] = int(max_capas)
     return r
 
 
 def parametros_audio(z: Zona) -> dict:
     """Traduce los atributos del lugar a parámetros que el cliente sintetiza."""
     grado = min(int(z.apertura * len(ESCALA)), len(ESCALA) - 1)
+
     return {
         "base_hz": round(NOTA_BASE_HZ * 2 ** (ESCALA[grado] / 12), 2),
         "brillo_hz": round(300 + 3200 * z.apertura, 1),
@@ -78,11 +116,14 @@ def parametros_audio(z: Zona) -> dict:
 
 def a_geojson(ruta: dict) -> dict:
     zonas = [zona_desde_dict(z) for z in ruta.get("zonas", [])]
+
     if not zonas:
         raise ValueError("La ruta no tiene zonas")
+
     ids = [z.id for z in zonas]
     if len(set(ids)) != len(ids):
         raise ValueError("Hay ids de zona repetidos")
+
     return {
         "type": "FeatureCollection",
         "titulo": str(ruta.get("titulo", "Ruta sin título")),
@@ -90,10 +131,16 @@ def a_geojson(ruta: dict) -> dict:
         "features": [
             {
                 "type": "Feature",
-                "geometry": {"type": "Point", "coordinates": [z.lon, z.lat]},
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [z.lon, z.lat],
+                },
                 "properties": {
-                    "id": z.id, "nombre": z.nombre, "radio_m": z.radio_m,
-                    "silencio": z.silencio, "audio": parametros_audio(z),
+                    "id": z.id,
+                    "nombre": z.nombre,
+                    "radio_m": z.radio_m,
+                    "silencio": z.silencio,
+                    "audio": parametros_audio(z),
                 },
             }
             for z in zonas
@@ -102,14 +149,28 @@ def a_geojson(ruta: dict) -> dict:
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description="Genera el GeoJSON de audio de una ruta.")
-    ap.add_argument("entrada", help="JSON de la ruta (ver datos/ruta_ejemplo.json)")
+    ap = argparse.ArgumentParser(
+        description="Genera el GeoJSON de audio de una ruta."
+    )
+    ap.add_argument(
+        "entrada",
+        help="JSON de la ruta (ver datos/ruta_ejemplo.json)",
+    )
     ap.add_argument("-o", "--salida", default="web/ruta.geojson")
     args = ap.parse_args(argv)
-    geo = a_geojson(json.loads(Path(args.entrada).read_text(encoding="utf-8")))
-    Path(args.salida).write_text(json.dumps(geo, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    geo = a_geojson(
+        json.loads(Path(args.entrada).read_text(encoding="utf-8"))
+    )
+
+    Path(args.salida).write_text(
+        json.dumps(geo, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
     print(f"{len(geo['features'])} zonas -> {args.salida}")
 
 
 if __name__ == "__main__":
     main()
+    
