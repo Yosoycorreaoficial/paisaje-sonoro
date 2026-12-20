@@ -97,6 +97,39 @@ pytest -q
 4. Probar una capa de video o realidad aumentada.
 5. Versión colectiva: varias personas componiendo en tiempo real.
 
+## Plataforma recomendada
+
+Para el MVP, usa una **PWA en HTML, JavaScript y Web Audio** con el motor
+existente en Python:
+
+- Funciona en Android, iOS y escritorio sin una app nativa duplicada.
+- GPS, audio web, vídeo, cámara y notificaciones están disponibles desde
+  navegadores modernos.
+- GitHub Pages sirve la aplicación por HTTPS, requisito de la geolocalización.
+- Python genera y valida las rutas; no necesita un servidor mientras el catálogo
+  sea estático.
+- La carpeta `web/` es una interfaz offline-first que puede instalarse como app.
+
+Cuando se requieran cuentas, rutas privadas, grabaciones o colaboración en
+tiempo real, se puede añadir una API abierta con FastAPI y PostgreSQL +
+PostGIS. React Native o Flutter deberían esperar hasta que existan funciones
+que el navegador no pueda cubrir bien, como reproducción en segundo plano
+profunda o integración avanzada con sensores.
+
+### Arquitectura objetivo
+
+```text
+datos/*.json ── motor Python ──> API/GeoJSON
+                                     │
+                                     ├── PWA Web Audio
+                                     ├── Vídeo y audio espacial
+                                     └── Caché offline
+
+Fase colectiva:
+PWA ── HTTPS ── FastAPI ── PostgreSQL/PostGIS
+                  └──────── Redis/servicios WebSocket
+```
+
 ## Licencia
 
 Hereda la licencia del repositorio principal (Apache-2.0).

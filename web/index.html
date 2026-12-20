@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paisaje sonoro situado</title>
 <meta name="description" content="Prototipo de recorrido sonoro: el audio cambia según tu posición en el mapa o tu GPS.">
+<meta name="theme-color" content="#1b2a2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 :root{--bg:#e8ecec;--fg:#1b2a2e;--mut:#56686c;--zona:47,111,143;--yo:#1b2a2e;--btn:#1b2a2e;--btnfg:#e8ecec}
 @media (prefers-color-scheme:dark){:root{--bg:#0f181a;--fg:#e6eeef;--mut:#8fa3a7;--zona:111,183,214;--yo:#e6eeef;--btn:#e6eeef;--btnfg:#0f181a}}
@@ -202,6 +205,12 @@ $('btnGPS').onclick = () => {
 };
 ajustar();
 new ResizeObserver(ajustar).observe(cv);
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js')
+    .catch(error => console.error('No se pudo registrar el modo offline:', error)));
+}
 </script>
 </body>
 </html>
