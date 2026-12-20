@@ -79,3 +79,29 @@ def test_max_capas_acepta_entero():
 
     geo = a_geojson(ruta)
     assert geo["reglas"]["max_capas"] == 5
+
+
+@pytest.mark.parametrize("zonas", [None, {}, "una zona"])
+def test_zonas_debe_ser_una_lista(zonas):
+    ruta = copy.deepcopy(RUTA)
+    ruta["zonas"] = zonas
+
+    with pytest.raises(ValueError):
+        a_geojson(ruta)
+
+
+@pytest.mark.parametrize("valor", [None, "", 123, []])
+def test_titulo_rechaza_valores_invalidos(valor):
+    ruta = copy.deepcopy(RUTA)
+    ruta["titulo"] = valor
+
+    with pytest.raises(ValueError):
+        a_geojson(ruta)
+
+
+def test_reglas_debe_ser_un_objeto():
+    ruta = copy.deepcopy(RUTA)
+    ruta["reglas"] = []
+
+    with pytest.raises(ValueError):
+        a_geojson(ruta)

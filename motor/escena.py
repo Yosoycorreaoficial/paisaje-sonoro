@@ -44,6 +44,9 @@ def _num(valor, nombre, donde, minimo, maximo):
 
 
 def zona_desde_dict(d: dict) -> Zona:
+    if not isinstance(d, dict):
+        raise ValueError("Cada zona debe ser un objeto JSON")
+
     zid = d.get("id")
     if not isinstance(zid, str) or not zid:
         raise ValueError("Toda zona necesita un 'id' de texto")
@@ -60,9 +63,17 @@ def zona_desde_dict(d: dict) -> Zona:
             f"{donde}: 'silencio' debe ser true o false"
         )
 
+    nombre = d.get("nombre")
+    if nombre is not None and (
+        not isinstance(nombre, str) or not nombre.strip()
+    ):
+        raise ValueError(
+            f"{donde}: 'nombre' debe ser texto no vacío"
+        )
+
     return Zona(
         id=zid,
-        nombre=str(d.get("nombre") or zid),
+        nombre=nombre or zid,
         lon=_num(coords[0], "lon", donde, -180, 180),
         lat=_num(coords[1], "lat", donde, -90, 90),
         radio_m=_num(d.get("radio_m"), "radio_m", donde, 5, 200),
@@ -74,9 +85,12 @@ def zona_desde_dict(d: dict) -> Zona:
 
 
 def validar_reglas(reglas: dict | None) -> dict:
+    if reglas is not None and not isinstance(reglas, dict):
+        raise ValueError("Reglas: 'reglas' debe ser un objeto JSON")
+
     r = {**REGLAS_DEFECTO, **(reglas or {})}
 
-    _num(
+    r["volumen_maestro"] = _num(
         r["volumen_maestro"],
         "volumen_maestro",
         "Reglas",
@@ -115,7 +129,18 @@ def parametros_audio(z: Zona) -> dict:
 
 
 def a_geojson(ruta: dict) -> dict:
-    zonas = [zona_desde_dict(z) for z in ruta.get("zonas", [])]
+    if not isinstance(ruta, dict):
+        raise ValueError("La ruta debe ser un objeto JSON")
+
+    titulo = ruta.get("titulo", "Ruta sin título")
+    if not isinstance(titulo, str) or not titulo.strip():
+        raise ValueError("La ruta: 'titulo' debe ser texto no vacío")
+
+    entradas = ruta.get("zonas")
+    if not isinstance(entradas, list):
+        raise ValueError("La ruta necesita una lista 'zonas'")
+
+    zonas = [zona_desde_dict(z) for z in entradas]
 
     if not zonas:
         raise ValueError("La ruta no tiene zonas")
@@ -126,7 +151,7 @@ def a_geojson(ruta: dict) -> dict:
 
     return {
         "type": "FeatureCollection",
-        "titulo": str(ruta.get("titulo", "Ruta sin título")),
+        "titulo": titulo,
         "reglas": validar_reglas(ruta.get("reglas")),
         "features": [
             {
