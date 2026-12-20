@@ -31,6 +31,23 @@ def test_zona_de_silencio_no_tiene_ganancia():
     assert pausa["properties"]["audio"]["ganancia"] == 0.0
 
 
+def test_atributos_en_maximo_generan_parametros_audio_validos():
+    ruta = copy.deepcopy(RUTA)
+    ruta["zonas"][0].update(memoria=1, actividad=1, apertura=1)
+
+    geo = a_geojson(ruta)
+    audio = geo["features"][0]["properties"]["audio"]
+
+    assert audio == {
+        "base_hz": 185.0,
+        "brillo_hz": 3500.0,
+        "pulso_hz": 4.0,
+        "pulso_prof": 0.6,
+        "eco_fb": 0.7,
+        "ganancia": 0.8,
+    }
+
+
 def test_atributo_fuera_de_rango_falla():
     ruta = copy.deepcopy(RUTA)
     ruta["zonas"][0]["memoria"] = 1.5
