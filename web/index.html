@@ -22,7 +22,7 @@ button:focus-visible{outline:3px solid var(--mut);outline-offset:2px}
 </style>
 </head>
 <body>
-<main><canvas id="mapa" aria-label="Mapa de la ruta. Toca o arrastra para moverte."></canvas></main>
+<main><canvas id="mapa" aria-label="Mapa de la ruta. Toca o arrastra para moverte.">Mapa interactivo de la ruta.</canvas></main>
 <footer>
   <p id="estado" aria-live="polite">Cargando ruta…</p>
   <div class="fila">
@@ -47,6 +47,18 @@ function rel(a, b) {
 fetch('ruta.geojson')
   .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
   .then(g => {
+    if (!g || g.type !== 'FeatureCollection' || !Array.isArray(g.features) || !g.features.length) {
+      throw new Error('formato GeoJSON inválido');
+    }
+    if (!g.reglas || !Number.isFinite(g.reglas.volumen_maestro) || !Number.isInteger(g.reglas.max_capas)) {
+      throw new Error('las reglas de composición no son válidas');
+    }
+    g.features.forEach(f => {
+      if (!f.geometry || f.geometry.type !== 'Point' || !Array.isArray(f.geometry.coordinates) ||
+          f.geometry.coordinates.length !== 2 || !f.properties || !f.properties.audio) {
+        throw new Error('hay una zona con datos inválidos');
+      }
+    });
     reglas = g.reglas;
     zonas = g.features.map(f => ({ ...f.properties, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
     centro = {
@@ -177,7 +189,13 @@ $('btnGPS').onclick = () => {
   if (!navigator.geolocation) { $('estado').textContent = 'Este navegador no ofrece geolocalización.'; return; }
   watchId = navigator.geolocation.watchPosition(
     p => { pos = { lon: p.coords.longitude, lat: p.coords.latitude }; precision = p.coords.accuracy; actualizar(); },
-    e => { $('estado').textContent = 'No se pudo usar el GPS: ' + e.message + '. Requiere permiso y HTTPS (o localhost).'; },
+    e => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      precision = null;
+      b.textContent = 'Usar GPS';
+      $('estado').textContent = 'No se pudo usar el GPS: ' + e.message + '. Requiere permiso y HTTPS (o localhost).';
+    },
     { enableHighAccuracy: true, maximumAge: 1000 }
   );
   b.textContent = 'Volver al modo manual';
